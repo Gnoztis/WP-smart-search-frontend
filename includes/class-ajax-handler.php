@@ -122,26 +122,119 @@ final class Ajax_Handler {
         if ( $corrected === null ) { return null; }
         if ( mb_strtolower( $corrected ) === mb_strtolower( $raw ) ) { return null; }
 
-        $parts = preg_split( '/\s+OR\s+/iu', $corrected );
-        if ( is_array( $parts ) && count( $parts ) > 1 ) {
-            foreach ( $parts as $part ) {
-                $part = trim( (string) $part );
-                if ( $part === '' ) { continue; }
-                $groups = $this->parser->parse( $part, true );
-                if ( is_wp_error( $groups ) || empty( $groups ) ) { continue; }
-                $probe = $this->engine->search_fulltext( $groups, 1, $cat_id, $post_type_filter, $tag_ids, $exclude_tag_ids );
-                if ( (int) ( $probe['total'] ?? 0 ) > 0 ) {
-                    return [ 'query' => $part, 'total' => (int) $probe['total'] ];
+        foreach ( $this->suggestion_candidates( $raw, $corrected ) as $candidate ) {
+            $parts = preg_split( '/\s+OR\s+/iu', $candidate );
+            $probe = $this->probe_suggestion( (string) $parts[0], $cat_id, $post_type_filter, $tag_ids, $exclude_tag_ids );
+
+            if ( $probe === null ) { continue; }
+
+            if ( is_array( $parts ) && count( $parts ) > 1 ) {
+                foreach ( $parts as $part ) {
+                    $part  = trim( (string) $part );
+                    $probe = $this->probe_suggestion( $part, $cat_id, $post_type_filter, $tag_ids, $exclude_tag_ids );
+
+                    if ( $probe !== null ) {
+                        return $probe;
+                    }
                 }
+
+                continue;
             }
+
+            return $probe;
+        }
+
+        return null;
+    }
+
+    /**
+     * Query attempts for a wrong-layout hint, most faithful first.
+     *
+     * Converting every word at once is right when the whole phrase was typed in
+     * the wrong layout and wrong when the phrase mixes a real word with junk:
+     * "gepshm bb" becomes "пузырь ии", which matches nothing, and the visitor
+     * gets no hint at all. So the whole phrase is tried first, then only the
+     * meaningful words, then each word alone, longest first.
+     *
+     * @param string $raw       Original query.
+     * @param string $corrected Whole-phrase conversion.
+     * @return string[]
+     */
+    private function suggestion_candidates( string $raw, string $corrected ): array {
+        $candidates = [ $corrected ];
+        $words      = preg_split( '/\s+/u', $corrected, -1, PREG_SPLIT_NO_EMPTY );
+        $original   = preg_split( '/\s+/u', trim( $raw ), -1, PREG_SPLIT_NO_EMPTY );
+
+        if ( ! is_array( $words ) || count( $words ) < 2 ) {
+            return $candidates;
+        }
+
+        $meaningful = [];
+
+        foreach ( $words as $index => $word ) {
+            // A one- or two-letter fragment is almost never a word, and the
+            // conversion of a two-letter Latin chunk produces two letters of
+            // Cyrillic nonsense that only widens the query.
+            if ( mb_strlen( $word ) > 2 ) {
+                $meaningful[] = $word;
+                continue;
+            }
+
+            if ( isset( $original[ $index ] ) && mb_strlen( (string) $original[ $index ] ) > 2 ) {
+                $meaningful[] = $word;
+            }
+        }
+
+        if ( count( $meaningful ) > 0 && count( $meaningful ) < count( $words ) ) {
+            $candidates[] = implode( ' ', $meaningful );
+        }
+
+        usort(
+            $meaningful,
+            static function ( $a, $b ) {
+                return mb_strlen( $b ) <=> mb_strlen( $a );
+            }
+        );
+
+        foreach ( $meaningful as $word ) {
+            $candidates[] = $word;
+        }
+
+        if ( count( $meaningful ) > 1 ) {
+            $candidates[] = implode( ' OR ', $meaningful );
+        }
+
+        return array_values( array_unique( array_filter( $candidates, static function ( $value ) {
+            return '' !== trim( (string) $value );
+        } ) ) );
+    }
+
+    /**
+     * Runs one candidate and returns the suggestion payload when it matches.
+     *
+     * @return array{query:string,total:int}|null
+     */
+    private function probe_suggestion( string $query, int $cat_id, string $post_type_filter, array $tag_ids, array $exclude_tag_ids ): ?array {
+        $query = trim( $query );
+
+        if ( '' === $query ) {
             return null;
         }
-        $corrected_groups = $this->parser->parse( $corrected, true );
-        if ( is_wp_error( $corrected_groups ) || empty( $corrected_groups ) ) { return null; }
-        $probe = $this->engine->search_fulltext( $corrected_groups, 1, $cat_id, $post_type_filter, $tag_ids, $exclude_tag_ids );
+
+        $groups = $this->parser->parse( $query, true );
+
+        if ( is_wp_error( $groups ) || empty( $groups ) ) {
+            return null;
+        }
+
+        $probe = $this->engine->search_fulltext( $groups, 1, $cat_id, $post_type_filter, $tag_ids, $exclude_tag_ids );
         $total = (int) ( $probe['total'] ?? 0 );
-        if ( $total <= 0 ) { return null; }
-        return [ 'query' => $corrected, 'total' => $total ];
+
+        if ( $total <= 0 ) {
+            return null;
+        }
+
+        return [ 'query' => $query, 'total' => $total ];
     }
 
     public function handle_history(): void {
