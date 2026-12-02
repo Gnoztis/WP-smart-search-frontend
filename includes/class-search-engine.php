@@ -75,9 +75,41 @@ final class Search_Engine {
         return preg_match( '/^[a-zA-Z0-9_]+$/', $t ) ? $t : null;
     }
 
+    /**
+     * Whether the index can answer for the whole site.
+     *
+     * A table with a thousand rows out of twenty thousand is worse than no
+     * table: MATCH AGAINST answers fast and silently hides every post the
+     * index never saw. The index is used only when it covers the published
+     * posts; below that the engine stays on the complete path and the daily
+     * cron fills the gaps.
+     *
+     * A site that accepts the gaps can force the index with the
+     * wssf_index_min_coverage filter (a value between 0 and 1).
+     */
     private function is_index_available(): bool {
         $state = $this->index_state();
-        return $state !== null && $state['exists'] && $state['count'] > 0;
+
+        if ( $state === null || ! $state['exists'] || $state['count'] <= 0 ) {
+            return false;
+        }
+
+        if ( $state['total'] <= 0 ) {
+            return true;
+        }
+
+        $coverage = $state['count'] / $state['total'];
+        $minimum  = (float) apply_filters( 'wssf_index_min_coverage', 0.95 );
+        $covered  = $coverage >= max( 0.0, min( 1.0, $minimum ) );
+
+        // A search that lands on a half-filled index asks for the rest right
+        // away instead of waiting for the daily pass: one event, guarded, so a
+        // busy site cannot queue thousands of them.
+        if ( ! $covered && ! wp_next_scheduled( Hooks::CRON_HOOK ) ) {
+            wp_schedule_single_event( time() + 60, Hooks::CRON_HOOK );
+        }
+
+        return $covered;
     }
 
     /**
@@ -110,7 +142,17 @@ final class Search_Engine {
             catch ( \Throwable $e ) { $count = 0; }
         }
 
-        self::$index_state = [ 'exists' => $exists, 'count' => $count ];
+        $total = 0;
+
+        if ( $exists && $count > 0 ) {
+            try {
+                $total = (new Indexer(new Tokenizer(new Morphology())))->count_all_posts();
+            } catch ( \Throwable $e ) {
+                $total = 0;
+            }
+        }
+
+        self::$index_state = [ 'exists' => $exists, 'count' => $count, 'total' => $total ];
 
         return self::$index_state;
     }
