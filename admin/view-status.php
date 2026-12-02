@@ -208,13 +208,6 @@ $diagnostics_url = admin_url( 'options-general.php?page=wssf-settings&tab=diagno
             <tr><th>WordPress</th><td><?php echo esc_html( $env['wp_version'] ?? '—' ); ?></td></tr>
             <tr><th>MySQL</th><td><?php echo esc_html( $env['mysql_version'] ?? '—' ); ?></td></tr>
             <tr>
-                <th><?php esc_html_e( 'Redis (сервер)', 'wp-smart-search-frontend' ); ?></th>
-                <td>
-                    <?php if ( ! empty( $env['redis_server_version'] ) ) : ?>
-                        <span class="ok"><?php echo esc_html( $env['redis_server_version'] ); ?></span>
-                    <?php else : ?>
-                        <span class="bad"><?php esc_html_e( 'недоступен', 'wp-smart-search-frontend' ); ?></span>
-                    <?php endif; ?>
                 </td>
             </tr>
             <tr>

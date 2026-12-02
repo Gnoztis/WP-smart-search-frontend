@@ -80,12 +80,6 @@ final class Admin_Diagnostics {
             'wp_version'           => get_bloginfo( 'version' ),
             'mysql_version'        => '',
             'mbstring'             => extension_loaded( 'mbstring' ) ? 'yes' : 'no',
-            'redis_ext'            => extension_loaded( 'redis' ) ? 'yes' : 'no',
-            'cache_backend'        => 'none',
-            'cache_backoff'        => 0,
-            'redis_server_version' => '',
-            'redis_client_version' => '',
-            'cache_generation'     => 0,
             'index_table_exists'   => false,
             'index_count'          => 0,
             'index_total_posts'    => 0,
@@ -113,16 +107,6 @@ final class Admin_Diagnostics {
             $env['mysql_version'] = (string) $wpdb->get_var( 'SELECT VERSION()' );
         } catch ( \Throwable $e ) { /* ignore */ }
 
-        try {
-            $plugin = Plugin::instance();
-            if ( $plugin instanceof Plugin ) {
-                $env['cache_generation']     = $plugin->cache->generation();
-                $env['redis_server_version'] = $plugin->cache->redis_server_version();
-            }
-            $env['cache_backend']        = Cache::backend();
-            $env['cache_backoff']        = max( 0, Cache::backoff_until() - time() );
-            $env['redis_client_version'] = Cache::redis_client_version();
-        } catch ( \Throwable $e ) { /* ignore */ }
 
         try {
             $table = (string) $wpdb->prefix . 'wssf_index';
@@ -795,10 +779,6 @@ final class Admin_Diagnostics {
         $out[] = 'mbstring     : ' . $env['mbstring'];
         $out[] = 'theme        : ' . $env['theme_template'] . ( $env['theme_is_community'] === 'yes' ? ' (WPCommunity recognised)' : ' (not WPCommunity)' );
         $out[] = 'rate limit   : ' . ( $env['rate_limit'] > 0 ? (string) (int) $env['rate_limit'] . '/min' : 'off' );
-        $out[] = 'redis ext    : ' . $env['redis_ext'];
-        $out[] = 'cache backend: ' . $env['cache_backend'] . ( $env['cache_backoff'] > 0 ? ' (backoff ' . (int) $env['cache_backoff'] . 's)' : '' );
-        $out[] = 'redis server : ' . ( $env['redis_server_version'] !== '' ? $env['redis_server_version'] : 'N/A' );
-        $out[] = 'redis client : ' . ( $env['redis_client_version'] !== '' ? $env['redis_client_version'] : 'N/A' );
         $out[] = 'diag_enabled : ' . ( $env['diag_enabled'] ? 'true' : 'false' );
         $out[] = '';
         $out[] = 'Нажмите «Запустить тест» для проверки CleanTalk.';
@@ -821,13 +801,8 @@ final class Admin_Diagnostics {
             $out[] = 'wp_version           : ' . $env['wp_version'];
             $out[] = 'mysql_version        : ' . $env['mysql_version'];
             $out[] = 'mbstring             : ' . $env['mbstring'];
-            $out[] = 'redis_ext            : ' . $env['redis_ext'];
             $out[] = 'theme                : ' . $env['theme_template'] . ( $env['theme_is_community'] === 'yes' ? ' (WPCommunity recognised)' : ' (not WPCommunity)' );
             $out[] = 'rate_limit           : ' . ( $env['rate_limit'] > 0 ? (string) (int) $env['rate_limit'] . '/min' : 'off' );
-            $out[] = 'cache_backend        : ' . $env['cache_backend'] . ( $env['cache_backoff'] > 0 ? ' (backoff ' . (int) $env['cache_backoff'] . 's)' : '' );
-            $out[] = 'redis_server_version : ' . ( $env['redis_server_version'] !== '' ? $env['redis_server_version'] : 'N/A' );
-            $out[] = 'redis_client_version : ' . ( $env['redis_client_version'] !== '' ? $env['redis_client_version'] : 'N/A' );
-            $out[] = 'cache_generation     : ' . (string) $env['cache_generation'];
             $out[] = 'index_table_exists   : ' . ( $env['index_table_exists'] ? 'yes' : 'no' );
             $out[] = 'index_count          : ' . (string) $env['index_count'];
             $out[] = 'index_total_posts    : ' . (string) $env['index_total_posts'];

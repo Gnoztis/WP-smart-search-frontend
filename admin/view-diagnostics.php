@@ -41,10 +41,6 @@ $diag_enabled = (bool) $env['diag_enabled'];
                 </td>
             </tr>
             <tr>
-                <th><?php esc_html_e( 'Redis extension', 'wp-smart-search-frontend' ); ?></th>
-                <td>
-                    <span class="<?php echo $env['redis_ext'] === 'yes' ? 'ok' : 'bad'; ?>">
-                        <?php echo esc_html( $env['redis_ext'] ); ?>
                     </span>
                 </td>
             </tr>
@@ -69,37 +65,6 @@ $diag_enabled = (bool) $env['diag_enabled'];
                 </td>
             </tr>
             <tr>
-                <th><?php esc_html_e( 'Кэш результатов', 'wp-smart-search-frontend' ); ?></th>
-                <td>
-                    <span class="<?php echo esc_attr( $env['cache_backend'] === 'redis' ? 'ok' : 'bad' ); ?>">
-                        <code><?php echo esc_html( (string) $env['cache_backend'] ); ?></code>
-                    </span>
-                    <?php if ( (int) $env['cache_backoff'] > 0 ) : ?>
-                        · <?php esc_html_e( 'Redis не отвечает, повтор через', 'wp-smart-search-frontend' ); ?>
-                        <?php echo (int) $env['cache_backoff']; ?> <?php esc_html_e( 'с', 'wp-smart-search-frontend' ); ?>
-                    <?php elseif ( $env['cache_backend'] === 'none' ) : ?>
-                        · <?php esc_html_e( 'кэширования нет, поиск работает напрямую', 'wp-smart-search-frontend' ); ?>
-                    <?php endif; ?>
-                </td>
-            </tr>
-            <tr>
-                <th><?php esc_html_e( 'Redis (сервер)', 'wp-smart-search-frontend' ); ?></th>
-                <td>
-                    <?php if ( ! empty( $env['redis_server_version'] ) ) : ?>
-                        <span class="ok"><?php echo esc_html( $env['redis_server_version'] ); ?></span>
-                    <?php else : ?>
-                        <span class="bad"><?php esc_html_e( 'недоступен', 'wp-smart-search-frontend' ); ?></span>
-                    <?php endif; ?>
-                </td>
-            </tr>
-            <tr>
-                <th><?php esc_html_e( 'Redis (клиент phpredis)', 'wp-smart-search-frontend' ); ?></th>
-                <td>
-                    <?php if ( ! empty( $env['redis_client_version'] ) ) : ?>
-                        <span class="ok"><?php echo esc_html( $env['redis_client_version'] ); ?></span>
-                    <?php else : ?>
-                        <span class="bad"><?php esc_html_e( 'не установлено', 'wp-smart-search-frontend' ); ?></span>
-                    <?php endif; ?>
                 </td>
             </tr>
             <tr>
