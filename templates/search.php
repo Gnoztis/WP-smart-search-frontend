@@ -49,7 +49,7 @@ foreach ( $post_types as $pt ) {
 $categories = get_categories( [ 'hide_empty' => false ] );
 ?>
 
-<style>.wssf-syntax-line{display:flex;flex-wrap:wrap;gap:4px 18px;margin:6px 0 0;font-size:12px;line-height:1.5;color:rgba(255,255,255,.45)}.wssf-syntax-line span{white-space:nowrap}@media (prefers-color-scheme:light){.wssf-syntax-line{color:rgba(0,0,0,.45)}}</style>
+<style>.wssf-syntax-line{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;font-size:12px;line-height:1.4}.wssf-syntax-item{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:rgba(127,127,127,.14);color:rgba(255,255,255,.62);border:1px solid rgba(127,127,127,.22)}.wssf-syntax-item b{font-weight:600;opacity:.8}.wssf-syntax-item code{font-family:inherit;font-size:12px;color:rgba(255,255,255,.92);white-space:nowrap}@media (prefers-color-scheme:light){.wssf-syntax-item{background:rgba(0,0,0,.05);color:rgba(0,0,0,.6);border-color:rgba(0,0,0,.1)}.wssf-syntax-item code{color:rgba(0,0,0,.85)}}@media (max-width:600px){.wssf-syntax-line{gap:6px}.wssf-syntax-item{padding:2px 7px}}</style>
 <main id="primary" class="site-main">
     <div class="site-main-inner">
         <div class="wssf-wrap">
@@ -131,12 +131,13 @@ $categories = get_categories( [ 'hide_empty' => false ] );
             // The hint sits in the space that already exists between the form and
             // the tag list: plain text, no popover, nothing to break.
             ?>
-            <p class="wssf-syntax-line">
-                <span><?php esc_html_e( 'Фраза: так и пишите — operation snowball', 'wp-smart-search-frontend' ); ?></span>
-                <span><?php esc_html_e( 'любое из слов: apt OR phishing', 'wp-smart-search-frontend' ); ?></span>
-                <span><?php esc_html_e( 'исключить: malware -nmap', 'wp-smart-search-frontend' ); ?></span>
-                <span><?php esc_html_e( 'по метке: tag:APT', 'wp-smart-search-frontend' ); ?></span>
-            </p>
+            <div class="wssf-syntax-line" role="note" aria-label="<?php esc_attr_e( 'Подсказки по синтаксису поиска', 'wp-smart-search-frontend' ); ?>">
+                <span class="wssf-syntax-item"><b><?php esc_html_e( 'фраза', 'wp-smart-search-frontend' ); ?></b><code><?php esc_html_e( 'слово слово', 'wp-smart-search-frontend' ); ?></code></span>
+                <span class="wssf-syntax-item"><b><?php esc_html_e( 'или', 'wp-smart-search-frontend' ); ?></b><code><?php esc_html_e( 'слово OR слово', 'wp-smart-search-frontend' ); ?></code></span>
+                <span class="wssf-syntax-item"><b><?php esc_html_e( 'без', 'wp-smart-search-frontend' ); ?></b><code><?php esc_html_e( 'слово -слово', 'wp-smart-search-frontend' ); ?></code></span>
+                <span class="wssf-syntax-item"><b><?php esc_html_e( 'метка', 'wp-smart-search-frontend' ); ?></b><code><?php esc_html_e( 'tag:метка', 'wp-smart-search-frontend' ); ?></code></span>
+                <span class="wssf-syntax-item"><b><?php esc_html_e( 'сайт', 'wp-smart-search-frontend' ); ?></b><code><?php esc_html_e( 'site:домен', 'wp-smart-search-frontend' ); ?></code></span>
+            </div>
 
             <div id="wssf-did-you-mean-slot" class="wssf-did-you-mean-slot"></div>
 
