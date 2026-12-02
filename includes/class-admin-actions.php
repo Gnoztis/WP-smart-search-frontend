@@ -635,6 +635,39 @@ final class Admin_Actions {
         return __( 'Ошибка операции. Подробности — в логе сервера.', 'wp-smart-search-frontend' );
     }
 
+    /**
+     * Turns a PHP fatal during a reindex AJAX call into a JSON answer.
+     *
+     * An HTML error page makes the screen say "нет ответа от сервера" and
+     * retry a request that will fail the same way. A JSON message names the
+     * fatal instead.
+     */
+    private static function guard_reindex_fatal(): void {
+        register_shutdown_function( static function (): void {
+            $error = error_get_last();
+
+            if ( ! is_array( $error ) || ! in_array( (int) $error['type'], [ E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR ], true ) ) {
+                return;
+            }
+
+            if ( headers_sent() ) {
+                return;
+            }
+
+            wp_send_json_error(
+                [
+                    'code'    => 'wssf_reindex_fatal',
+                    'message' => sprintf(
+                        /* translators: %s: fatal error message. */
+                        __( 'Фатал при индексации: %s', 'wp-smart-search-frontend' ),
+                        (string) $error['message']
+                    ),
+                ],
+                500
+            );
+        } );
+    }
+
     public static function ajax_reindex_start(): void {
         if ( ! current_user_can( 'manage_options' ) ) {
             Security::log_event( 'cap_denied', 'ajax:reindex' );

@@ -81,6 +81,8 @@ final class Admin_Diagnostics {
             'mysql_version'        => '',
             'mbstring'             => extension_loaded( 'mbstring' ) ? 'yes' : 'no',
             'index_table_exists'   => false,
+            'index_coverage'       => 0.0,
+            'index_used'           => 'no',
             'index_count'          => 0,
             'index_total_posts'    => 0,
             'cleantalk_active'     => function_exists( 'apbct_base_call' ) ? 'yes' : 'no',
@@ -121,6 +123,12 @@ final class Admin_Diagnostics {
                  WHERE post_status = 'publish' AND post_type IN ('post','page')"
             );
         } catch ( \Throwable $e ) { /* ignore */ }
+
+        // The question the owner asks: is the index the thing that answers?
+        // The engine uses it at ninety-five percent coverage or better.
+        $coverage = (float) ( Admin_Actions::get_index_stats()['coverage'] ?? 0 );
+        $env['index_coverage'] = $coverage;
+        $env['index_used']     = $coverage >= (float) apply_filters( 'wssf_index_min_coverage', 0.95 ) ? 'yes' : 'no';
 
         if ( isset( $apbct ) && is_object( $apbct ) ) {
             $env['cleantalk_key_ok']  = ! empty( $apbct->key_is_ok ) ? 'yes' : 'no';

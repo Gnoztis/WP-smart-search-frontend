@@ -211,6 +211,17 @@ $diagnostics_url = admin_url( 'options-general.php?page=wssf-settings&tab=diagno
                 </td>
             </tr>
             <tr>
+                <th><?php esc_html_e( 'Поиск по индексу', 'wp-smart-search-frontend' ); ?></th>
+                <td>
+                    <span class="<?php echo esc_attr( ( $env['index_used'] ?? 'no' ) === 'yes' ? 'ok' : 'bad' ); ?>">
+                        <?php echo esc_html( ( $env['index_used'] ?? 'no' ) === 'yes'
+                            ? __( 'да', 'wp-smart-search-frontend' )
+                            : __( 'нет — полный путь', 'wp-smart-search-frontend' ) ); ?>
+                    </span>
+                    · <?php echo esc_html( sprintf( __( 'покрытие %s%%', 'wp-smart-search-frontend' ), number_format_i18n( (float) ( $env['index_coverage'] ?? 0 ) * 100, 1 ) ) ); ?>
+                </td>
+            </tr>
+            <tr>
                 <th><?php esc_html_e( 'Cache generation', 'wp-smart-search-frontend' ); ?></th>
                 <td><?php echo (int) ( $env['cache_generation'] ?? 0 ); ?></td>
             </tr>
