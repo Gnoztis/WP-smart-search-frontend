@@ -121,6 +121,7 @@ final class IOC_Map {
     }
 
     public function delete_for_post( int $post_id ): void {
+        if ( ! $this->table_exists() ) { return; }
         $table = $this->table();
         if ( $table === null || $post_id <= 0 ) { return; }
         global $wpdb;
@@ -141,6 +142,7 @@ final class IOC_Map {
      * @return array<int, array{value:string, type:string, cnt:int}>
      */
     public function co_occurring( array $ioc_values, int $limit = self::COC_MAX_RESULTS ): array {
+        if ( ! $this->table_exists() ) { return []; }
         if ( ! $this->is_enabled() ) { return []; }
         $table = $this->table();
         if ( $table === null ) { return []; }
@@ -224,6 +226,7 @@ final class IOC_Map {
      * @return array<int, array{value:string, type:string, cnt:int}>
      */
     public function related_for_post( int $post_id, int $limit = 10 ): array {
+        if ( ! $this->table_exists() ) { return []; }
         if ( ! $this->is_enabled() ) { return []; }
         $table = $this->table();
         if ( $table === null || $post_id <= 0 ) { return []; }
@@ -256,6 +259,7 @@ final class IOC_Map {
      * ============================================================ */
 
     public function count_all(): int {
+        if ( ! $this->table_exists() ) { return 0; }
         $table = $this->table();
         if ( $table === null ) { return 0; }
         global $wpdb;
@@ -264,6 +268,7 @@ final class IOC_Map {
     }
 
     public function truncate(): void {
+        if ( ! $this->table_exists() ) { return; }
         $table = $this->table();
         if ( $table === null ) { return; }
         global $wpdb;

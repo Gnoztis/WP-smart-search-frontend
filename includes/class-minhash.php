@@ -35,6 +35,10 @@ final class MinHash {
     }
 
     public function create_table(): void {
+        // A disabled feature must not recreate its table: the duplicate index
+        // was removed on purpose and a stray call would bring it back.
+        if ( ! $this->is_enabled() ) { return; }
+
         global $wpdb;
         $table = $this->get_table();
         if ( $table === null ) { return; }
@@ -135,6 +139,7 @@ final class MinHash {
     }
 
     public function delete_for_post( int $post_id ): void {
+        if ( ! $this->table_exists() ) { return; }
         $table = $this->get_table();
         if ( $table === null || $post_id <= 0 ) { return; }
         global $wpdb;
@@ -146,6 +151,7 @@ final class MinHash {
      * @return array<int, array{post_id:int, similarity:float}>
      */
     public function similar_to( int $post_id ): array {
+        if ( ! $this->table_exists() ) { return []; }
         if ( ! $this->is_enabled() ) { return []; }
         $table = $this->get_table();
         if ( $table === null || $post_id <= 0 ) { return []; }
@@ -193,6 +199,7 @@ final class MinHash {
     }
 
     public function count_all(): int {
+        if ( ! $this->table_exists() ) { return 0; }
         $table = $this->get_table();
         if ( $table === null ) { return 0; }
         global $wpdb;
@@ -201,6 +208,7 @@ final class MinHash {
     }
 
     public function truncate(): void {
+        if ( ! $this->table_exists() ) { return; }
         $table = $this->get_table();
         if ( $table === null ) { return; }
         global $wpdb;
