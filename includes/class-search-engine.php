@@ -69,6 +69,44 @@ final class Search_Engine {
         $this->fusion = new Rank_Fusion();
     }
 
+    /**
+     * Quoted phrase for a multi-word AND query, or an empty string.
+     *
+     * Only for a plain query: one word per group. An OR query keeps its
+     * boolean form, because the visitor asked for alternatives on purpose.
+     *
+     * @param array<int,array<int,string>> $groups Token groups.
+     */
+    private function phrase_boolean( array $groups ): string {
+        if ( count( $groups ) < 2 ) {
+            return '';
+        }
+
+        $words = [];
+
+        foreach ( $groups as $group ) {
+            if ( count( $group ) !== 1 ) {
+                return '';
+            }
+
+            $word = trim( (string) reset( $group ) );
+
+            if ( '' === $word ) {
+                return '';
+            }
+
+            // A quoted phrase cannot carry a wildcard; a technical id also
+            // breaks token boundaries, so those queries keep the old shape.
+            if ( $this->tokenizer->is_technical_id( $word ) || false !== strpos( $word, '*' ) ) {
+                return '';
+            }
+
+            $words[] = $word;
+        }
+
+        return '"' . implode( ' ', $words ) . '"';
+    }
+
     private function get_index_table(): ?string {
         global $wpdb;
         $t = (string) $wpdb->prefix . 'wssf_index';
@@ -512,6 +550,16 @@ final class Search_Engine {
         $boolean = $this->tokenizer->groups_to_boolean_string( $groups );
         if ( $boolean === '' ) {
             return $this->search_content( $groups, $page, $cat_id, $post_type_filter, $tag_ids, $exclude_tag_ids );
+        }
+
+        // Several words without an explicit OR are a phrase, not a bag of
+        // words. Requiring each word anywhere matched "Operation Snowball" in
+        // two hundred posts that never mention the operation; MySQL can require
+        // adjacency itself with a quoted phrase.
+        $phrase = $this->phrase_boolean( $groups );
+
+        if ( '' !== $phrase ) {
+            $boolean = $phrase;
         }
 
         $raw_query = $this->groups_to_raw( $groups );
