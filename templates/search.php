@@ -49,17 +49,7 @@ foreach ( $post_types as $pt ) {
 $categories = get_categories( [ 'hide_empty' => false ] );
 ?>
 
-<style>
-.wssf-syntax{position:relative;display:inline-block;margin:0 0 0 8px;vertical-align:middle}
-.wssf-syntax>summary{cursor:pointer;list-style:none;font-size:13px;opacity:.75;padding:2px 6px;border-bottom:1px dashed currentColor}
-.wssf-syntax>summary::-webkit-details-marker{display:none}
-.wssf-syntax[open]>summary{opacity:1}
-.wssf-syntax__panel{position:absolute;z-index:50;top:calc(100% + 6px);left:0;width:min(420px,calc(100vw - 32px));padding:10px 12px;border-radius:8px;background:#fff;color:#111;box-shadow:0 8px 24px rgba(0,0,0,.25);border:1px solid rgba(0,0,0,.12)}
-.wssf-syntax__panel dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px}
-.wssf-syntax__panel dt{margin:0}
-.wssf-syntax__panel dd{margin:0;opacity:.85}
-.wssf-syntax__panel code{background:rgba(0,0,0,.06);padding:1px 5px;border-radius:4px;white-space:nowrap}
-</style>
+<style>.wssf-syntax-hint{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:6px;border-radius:50%;border:1px solid currentColor;font-size:12px;line-height:1;opacity:.6;cursor:help;vertical-align:middle}.wssf-syntax-hint:hover,.wssf-syntax-hint:focus{opacity:1}</style>
 <main id="primary" class="site-main">
     <div class="site-main-inner">
         <div class="wssf-wrap">
@@ -98,31 +88,13 @@ $categories = get_categories( [ 'hide_empty' => false ] );
                 </div>
 
                 <?php
-                // Syntax help that costs no vertical space: a details element with
-                // an absolutely positioned panel. It sits in the form row, next to
-                // the input, and never pushes the results down.
+                // Syntax help without a panel: a native tooltip cannot be broken
+                // by theme CSS and takes no space of its own.
+                $wssf_syntax_tip = __( 'Фраза: operation snowball — слова рядом. Любое из слов: apt OR phishing. Исключить: malware -nmap. По метке: tag:APT.', 'wp-smart-search-frontend' );
                 ?>
-                <details class="wssf-syntax">
-                    <summary><?php esc_html_e( 'Синтаксис', 'wp-smart-search-frontend' ); ?></summary>
-                    <div class="wssf-syntax__panel">
-                        <dl>
-                            <dt><code>operation snowball</code></dt>
-                            <dd><?php esc_html_e( 'точная фраза: слова рядом и в этом порядке', 'wp-smart-search-frontend' ); ?></dd>
-
-                            <dt><code>"operation snowball"</code></dt>
-                            <dd><?php esc_html_e( 'то же самое, кавычки не обязательны', 'wp-smart-search-frontend' ); ?></dd>
-
-                            <dt><code>apt OR phishing</code></dt>
-                            <dd><?php esc_html_e( 'любое из слов', 'wp-smart-search-frontend' ); ?></dd>
-
-                            <dt><code>malware -nmap</code></dt>
-                            <dd><?php esc_html_e( 'исключить слово', 'wp-smart-search-frontend' ); ?></dd>
-
-                            <dt><code>tag:APT</code></dt>
-                            <dd><?php esc_html_e( 'только записи с этой меткой', 'wp-smart-search-frontend' ); ?></dd>
-                        </dl>
-                    </div>
-                </details>
+                <span class="wssf-syntax-hint" tabindex="0" role="note"
+                      aria-label="<?php echo esc_attr( $wssf_syntax_tip ); ?>"
+                      title="<?php echo esc_attr( $wssf_syntax_tip ); ?>">?</span>
 
                 <?php if ( ! empty( $categories ) ) : ?>
                     <select name="cat" id="wssf-cat" class="wssf-select"

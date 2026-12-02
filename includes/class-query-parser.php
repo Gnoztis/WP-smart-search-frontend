@@ -20,6 +20,11 @@ final class Query_Parser {
     }
 
     public static function sanitize( string $raw ): string {
+        // Quotes around a phrase are a human way of saying "these words belong
+        // together", not a token. The engine treats several bare words as a
+        // phrase already, so the characters are removed before parsing —
+        // otherwise they end up inside a token and the phrase path is skipped.
+        $raw = str_replace( array( '"', '“', '”', '«', '»' ), ' ', $raw );
         $raw = preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $raw );
         if ( ! is_string( $raw ) ) { return ''; }
         $raw = preg_replace( '/\s+/u', ' ', $raw );

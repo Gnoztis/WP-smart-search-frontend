@@ -78,6 +78,8 @@ final class Search_Engine {
      * @param array<int,array<int,string>> $groups Token groups.
      */
     private function phrase_boolean( array $groups ): string {
+        // The visitor may type the quotes themselves; the tokenizer already
+        // split them away, so only the word count matters here.
         if ( count( $groups ) < 2 ) {
             return '';
         }
