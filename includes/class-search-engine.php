@@ -558,7 +558,8 @@ final class Search_Engine {
         // words. Requiring each word anywhere matched "Operation Snowball" in
         // two hundred posts that never mention the operation; MySQL can require
         // adjacency itself with a quoted phrase.
-        $phrase = $this->phrase_boolean( $groups );
+        $phrase       = $this->phrase_boolean( $groups );
+        $phrase_words = '' !== $phrase ? $this->phrase_words( $groups ) : [];
 
         if ( '' !== $phrase ) {
             $boolean = $phrase;
@@ -588,6 +589,7 @@ final class Search_Engine {
         $bm25_rows = $this->fetch_bm25_rows( $table, $boolean, $where_sql, $where_params, self::HYBRID_CANDIDATES );
         $scored    = $this->apply_boosts( $bm25_rows, $raw_query, $groups );
         $scored    = $this->filter_by_phrases( $scored, $raw_query );
+        $scored    = $this->filter_by_phrase_words( $scored, $phrase_words );
 
         if ( empty( $scored ) ) {
             $or_rows = $this->fetch_or_rows( $table, $groups, $where_sql, $where_params, self::HYBRID_CANDIDATES );
@@ -846,6 +848,71 @@ final class Search_Engine {
             foreach ( $m[1] as $p ) { $p = trim( (string) $p ); if ( $p !== '' ) { $phrases[] = $p; } }
         }
         return $phrases;
+    }
+
+    /**
+     * Words of the phrase query, in order.
+     *
+     * @param array<int,array<int,string>> $groups Token groups.
+     * @return string[]
+     */
+    private function phrase_words( array $groups ): array {
+        $words = [];
+
+        foreach ( $groups as $group ) {
+            if ( count( $group ) !== 1 ) {
+                return [];
+            }
+
+            $word = trim( (string) reset( $group ) );
+
+            if ( '' === $word ) {
+                return [];
+            }
+
+            $words[] = $word;
+        }
+
+        return count( $words ) > 1 ? $words : [];
+    }
+
+    /**
+     * Keeps only the posts where the words appear in that order.
+     *
+     * The index stores stems, so MATCH finds "operation snowball" in texts that
+     * never contain the sequence: a stem matches the word's family, and the
+     * phrase in stems is broader than the phrase in the text. The final word is
+     * said by the original title and content.
+     *
+     * @param array<int,float> $scored Post ID => score.
+     * @param string[]         $words  Phrase words, in order.
+     * @return array<int,float>
+     */
+    private function filter_by_phrase_words( array $scored, array $words ): array {
+        if ( empty( $words ) || empty( $scored ) ) {
+            return $scored;
+        }
+
+        $needle = implode( ' ', $words );
+        $out    = [];
+
+        foreach ( $scored as $id => $score ) {
+            $post = get_post( (int) $id );
+
+            if ( ! $post instanceof \WP_Post ) {
+                continue;
+            }
+
+            $text = (string) $post->post_title . ' ' . (string) $post->post_content;
+            $text = html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+            $text = mb_strtolower( (string) preg_replace( '/\s+/u', ' ', $text ) );
+
+            if ( false !== mb_strpos( $text, $needle ) ) {
+                $out[ $id ] = $score;
+            }
+        }
+
+        return $out;
     }
 
     private function filter_by_phrases( array $scored, string $raw_query ): array {
