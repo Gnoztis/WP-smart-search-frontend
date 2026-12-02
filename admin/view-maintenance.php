@@ -1,4 +1,21 @@
 <?php
+// The reset says what happened: a silent success over a table that still has
+// rows is how the old screen lied about the numbers.
+$wssf_index_left = isset( $_GET['index_left'] ) ? (int) $_GET['index_left'] : 0;
+
+if ( isset( $_GET['index_reset'], $_GET['index_left'] ) && $wssf_index_left > 0 ) :
+?>
+<div class="notice notice-error"><p>
+    <?php
+    echo esc_html( sprintf(
+        /* translators: %d: rows left. */
+        __( 'Индекс не очищен: в таблице осталось %d строк. Причина — в логе сервера (WSSF index reset).', 'wp-smart-search-frontend' ),
+        $wssf_index_left
+    ) );
+    ?>
+</p></div>
+<?php endif; ?>
+<?php
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 if ( ! current_user_can( 'manage_options' ) ) { return; }
 

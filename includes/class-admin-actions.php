@@ -431,10 +431,28 @@ final class Admin_Actions {
         $cache->delete_transients_by_prefix( 'wssf_coc_' );
         $cache->delete_transients_by_prefix( 'wssf_ioc_rel_' );
         $cache->delete_transients_by_prefix( 'wssf_mh_sim_' );
+        // Verify the truncation instead of assuming it: a locked table or a
+        // missing privilege leaves the rows in place, and the screen kept
+        // showing the old numbers with no explanation.
+        $left  = 0;
+        $error = (string) $wpdb->last_error;
+
+        try {
+            if ( preg_match( '/^[a-zA-Z0-9_]+$/', $table ) ) {
+                $left = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$table}`" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- validated table name.
+            }
+        } catch ( \Throwable $e ) {
+            $left = -1;
+        }
+
+        if ( $left > 0 && function_exists( 'error_log' ) ) {
+            error_log( sprintf( '[WSSF] index reset left %d rows; db error: %s', $left, $error ) );
+        }
+
         delete_option( 'wssf_index_updated_at' );
 
         wp_safe_redirect( add_query_arg(
-            [ 'page' => self::PAGE_SLUG, 'tab' => 'maintenance', 'index_reset' => 1 ],
+            [ 'page' => self::PAGE_SLUG, 'tab' => 'maintenance', 'index_reset' => $left <= 0 ? 1 : 0, 'index_left' => $left ],
             admin_url( 'options-general.php' )
         ) );
         exit;
