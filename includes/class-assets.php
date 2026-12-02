@@ -102,7 +102,16 @@ final class Assets {
         var parts = String(value || '').split(/\s+/);
 
         for (var i = 0; i < parts.length && out.length < 2; i++) {
-            var w = parts[i].replace(/[^\p{L}\p{N}_-]+/gu, '');
+            var raw = parts[i];
+
+            // The chips describe syntax, so the syntax itself is not a word:
+            // OR, a leading minus, tag: and site: are operators, not samples.
+            var w = raw.replace(/^[-+]/, '').replace(/^(tag|site):/i, '');
+
+            if (/^(or|and|not)$/i.test(w)) { continue; }
+
+            w = w.replace(/[^\p{L}\p{N}_-]+/gu, '');
+
             if (w.length > 0 && w.length <= 32) { out.push(w); }
         }
 
@@ -146,7 +155,7 @@ final class Assets {
         if (w.length > 0) {
             var lead = document.createElement('span');
             lead.className = 'wssf-syntax-lead';
-            lead.textContent = 'Разбор запроса «' + w.join(' ') + '»:';
+            lead.textContent = 'Разбор запроса «' + input.value.trim() + '»:';
             box.appendChild(lead);
         }
 
