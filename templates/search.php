@@ -47,9 +47,41 @@ foreach ( $post_types as $pt ) {
 }
 
 $categories = get_categories( [ 'hide_empty' => false ] );
+
+// Chips under the form: examples built from the visitor's own words.
+// Every word is reduced to letters and digits before it is shown or put into
+// a URL, so a query like <script> or "' onmouseover= can only ever become an
+// empty sample: nothing from the request reaches the markup unescaped.
+$wssf_sample_words = [];
+$wssf_sample_raw   = wp_strip_all_tags( (string) $initial_query );
+
+foreach ( (array) preg_split( '/\s+/u', $wssf_sample_raw, -1, PREG_SPLIT_NO_EMPTY ) as $wssf_word ) {
+    $wssf_word = preg_replace( '/[^\p{L}\p{N}_-]+/u', '', (string) $wssf_word );
+
+    if ( '' === $wssf_word || mb_strlen( $wssf_word ) > 32 ) {
+        continue;
+    }
+
+    $wssf_sample_words[] = $wssf_word;
+
+    if ( count( $wssf_sample_words ) >= 2 ) {
+        break;
+    }
+}
+
+$wssf_w1 = $wssf_sample_words[0] ?? 'слово';
+$wssf_w2 = $wssf_sample_words[1] ?? 'слово';
+
+$wssf_syntax_samples = [
+    __( 'фраза', 'wp-smart-search-frontend' )   => '"' . $wssf_w1 . ' ' . $wssf_w2 . '"',
+    __( 'или', 'wp-smart-search-frontend' )     => $wssf_w1 . ' OR ' . $wssf_w2,
+    __( 'без', 'wp-smart-search-frontend' )     => $wssf_w1 . ' -' . $wssf_w2,
+    __( 'метка', 'wp-smart-search-frontend' )   => 'tag:' . $wssf_w1,
+    __( 'сайт', 'wp-smart-search-frontend' )    => 'site:' . $wssf_w1,
+];
 ?>
 
-<style>.wssf-syntax-line{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;font-size:12px;line-height:1.4}.wssf-syntax-item{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:rgba(127,127,127,.14);color:rgba(255,255,255,.62);border:1px solid rgba(127,127,127,.22)}.wssf-syntax-item b{font-weight:600;opacity:.8}.wssf-syntax-item code{font-family:inherit;font-size:12px;color:rgba(255,255,255,.92);white-space:nowrap}@media (prefers-color-scheme:light){.wssf-syntax-item{background:rgba(0,0,0,.05);color:rgba(0,0,0,.6);border-color:rgba(0,0,0,.1)}.wssf-syntax-item code{color:rgba(0,0,0,.85)}}@media (max-width:600px){.wssf-syntax-line{gap:6px}.wssf-syntax-item{padding:2px 7px}}</style>
+<style>.wssf-syntax-line{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;font-size:12px;line-height:1.4}a.wssf-syntax-item{text-decoration:none;transition:background .15s ease,color .15s ease}a.wssf-syntax-item:hover,a.wssf-syntax-item:focus-visible{background:rgba(127,127,127,.26);color:#fff;outline:none}.wssf-syntax-item{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:rgba(127,127,127,.14);color:rgba(255,255,255,.62);border:1px solid rgba(127,127,127,.22)}.wssf-syntax-item b{font-weight:600;opacity:.8}.wssf-syntax-item code{font-family:inherit;font-size:12px;color:rgba(255,255,255,.92);white-space:nowrap}@media (prefers-color-scheme:light){.wssf-syntax-item{background:rgba(0,0,0,.05);color:rgba(0,0,0,.6);border-color:rgba(0,0,0,.1)}.wssf-syntax-item code{color:rgba(0,0,0,.85)}}@media (max-width:600px){.wssf-syntax-line{gap:6px}.wssf-syntax-item{padding:2px 7px}}</style>
 <main id="primary" class="site-main">
     <div class="site-main-inner">
         <div class="wssf-wrap">
@@ -132,12 +164,20 @@ $categories = get_categories( [ 'hide_empty' => false ] );
             // the tag list: plain text, no popover, nothing to break.
             ?>
             <div class="wssf-syntax-line" role="note" aria-label="<?php esc_attr_e( 'Подсказки по синтаксису поиска', 'wp-smart-search-frontend' ); ?>">
-                <span class="wssf-syntax-item"><b><?php esc_html_e( 'фраза', 'wp-smart-search-frontend' ); ?></b><code><?php esc_html_e( 'слово слово', 'wp-smart-search-frontend' ); ?></code></span>
-                <span class="wssf-syntax-item"><b><?php esc_html_e( 'или', 'wp-smart-search-frontend' ); ?></b><code><?php esc_html_e( 'слово OR слово', 'wp-smart-search-frontend' ); ?></code></span>
-                <span class="wssf-syntax-item"><b><?php esc_html_e( 'без', 'wp-smart-search-frontend' ); ?></b><code><?php esc_html_e( 'слово -слово', 'wp-smart-search-frontend' ); ?></code></span>
-                <span class="wssf-syntax-item"><b><?php esc_html_e( 'метка', 'wp-smart-search-frontend' ); ?></b><code><?php esc_html_e( 'tag:метка', 'wp-smart-search-frontend' ); ?></code></span>
-                <span class="wssf-syntax-item"><b><?php esc_html_e( 'сайт', 'wp-smart-search-frontend' ); ?></b><code><?php esc_html_e( 'site:домен', 'wp-smart-search-frontend' ); ?></code></span>
+                <?php foreach ( $wssf_syntax_samples as $wssf_label => $wssf_sample ) :
+                    // add_query_arg() encodes the value; esc_url() is the last word
+                    // before it reaches an attribute, and esc_html() covers the text.
+                    $wssf_href = esc_url( add_query_arg( 's', $wssf_sample, home_url( '/' ) ) );
+                ?>
+                    <a class="wssf-syntax-item"
+                       href="<?php echo $wssf_href; ?>"
+                       title="<?php echo esc_attr( sprintf( /* translators: %s: example query. */ __( 'Искать: %s', 'wp-smart-search-frontend' ), $wssf_sample ) ); ?>">
+                        <b><?php echo esc_html( $wssf_label ); ?></b>
+                        <code><?php echo esc_html( $wssf_sample ); ?></code>
+                    </a>
+                <?php endforeach; ?>
             </div>
+
 
             <div id="wssf-did-you-mean-slot" class="wssf-did-you-mean-slot"></div>
 
