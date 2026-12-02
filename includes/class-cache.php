@@ -118,6 +118,41 @@ final class Cache {
      *
      * @param string $prefix Key prefix.
      */
+    /**
+     * Deletes wp_options rows whose name starts with $prefix.
+     *
+     * The maintenance screen clears bookkeeping that lives in options rather
+     * than in a transient; a prefix sweep is the only way to reach those keys
+     * without knowing each one.
+     *
+     * @param string $prefix Option name prefix.
+     */
+    public function delete_options_by_prefix( string $prefix ): int {
+        if ( '' === $prefix ) {
+            return 0;
+        }
+
+        global $wpdb;
+
+        $like = $wpdb->esc_like( $prefix ) . '%';
+        $rows = $wpdb->get_col(
+            $wpdb->prepare(
+                "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s",
+                $like
+            )
+        );
+
+        $removed = 0;
+
+        foreach ( (array) $rows as $name ) {
+            if ( delete_option( (string) $name ) ) {
+                $removed++;
+            }
+        }
+
+        return $removed;
+    }
+
     public function delete_transients_by_prefix( string $prefix ): int {
         if ( ! preg_match( '/^[a-zA-Z0-9_]+$/', $prefix ) ) {
             return 0;
