@@ -81,17 +81,10 @@ final class Cache {
      * Active backend: 'redis' or 'none'.
      */
     public static function backend(): string {
-        if ( self::$backend !== null ) {
-            return self::$backend;
-        }
-
-        if ( self::redis_client() instanceof \Redis ) {
-            self::$backend = 'redis';
-            return self::$backend;
-        }
-
-        self::$backend = 'none';
-        return self::$backend;
+        // Redis is disabled on purpose: the owner's server killed it with the
+        // OOM killer. Every cache read returns null and every write is skipped,
+        // so the search still works — it just computes instead of remembering.
+        return 'none';
     }
 
     public static function is_available(): bool {
