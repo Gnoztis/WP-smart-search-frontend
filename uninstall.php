@@ -54,7 +54,6 @@ $options = [
     'wssf_index_async_save',
     'wssf_cleantalk_mode',
     'wssf_cleantalk_enabled',
-    'wssf_redis_down_until',
 ];
 foreach ( $options as $opt ) { delete_option( $opt ); }
 

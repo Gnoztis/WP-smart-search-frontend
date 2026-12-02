@@ -571,7 +571,7 @@ final class CleanTalk {
         if ( $max <= 0 ) { return true; }
 
         // A protective counter, not a cache: it has to work on every site, so
-        // it uses a transient of its own instead of the Redis cache backend
+        // it uses a transient of its own instead of the the cache server cache backend
         // (which is absent on most installs). Without it a client could call
         // the CleanTalk API on every request and burn the account quota.
         $count = (int) get_transient( $key );

@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
  *   2. Если 0 — fuzzy через WSSF_Fuzzy_Index (BK-tree + n-gram);
  *   3. Если q похож на IOC — приоритезируются IOC-типы.
  *
- * Всё кешируется в WSSF_Cache (Redis/transient) на 5 минут.
+ * Всё кешируется в WSSF_Cache (in a transient) на 5 минут.
  */
 final class Autocomplete {
 

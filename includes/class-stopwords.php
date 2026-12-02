@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
  * - Таблица wp_wssf_stopwords (term PK, lang).
  * - Дефолтные списки для ru/en — в assets/stopwords/{lang}.txt.
  * - Проверка в tokenize(): после стемминга, чтобы стоп-слово было в стемм-форме.
- * - Кеш: Redis/transient по ключу wssf_sw_v1_{lang}, TTL 6ч.
+ * - Кеш: in a transient по ключу wssf_sw_v1_{lang}, TTL 6ч.
  */
 final class Stopwords {
 

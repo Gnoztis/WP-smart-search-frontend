@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
  *     request was assembled by a page of this site, and it can be replayed
  *     for the life of the nonce (12–24 h).
  *  2. Rate limiter — the actual abuse control: 30 requests/minute per guest
- *     IP, 300/minute per logged-in user. The counter is kept in Redis when it
+ *     IP, 300/minute per logged-in user. The counter is kept in the cache server when it
  *     is available and in a TTL-bounded transient otherwise.
  *
  * The client IP is taken from REMOTE_ADDR. Forwarding headers are read only
@@ -131,8 +131,8 @@ final class Security {
     /**
      * Increments the request counter and returns the new value.
      *
-     * Redis is used when the cache backend is up (atomic INCR + EXPIRE), so
-     * parallel requests cannot lose increments. Without Redis the counter is
+     * the cache server is used when the cache backend is up (atomic INCR + EXPIRE), so
+     * parallel requests cannot lose increments. Without the cache server the counter is
      * a transient with a real TTL.
      *
      * The previous implementation kept the counter in a wp_options row and

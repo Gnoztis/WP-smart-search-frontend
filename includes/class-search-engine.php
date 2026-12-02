@@ -116,7 +116,7 @@ final class Search_Engine {
      * Whether the index table exists and how many rows it holds.
      *
      * Memoized for the request only: since 5.4 the cache has no transient
-     * fallback, and a persistent copy of this state without Redis would be a
+     * fallback, and a persistent copy of this state without the cache server would be a
      * cache in wp_options — exactly what the backend was cleaned of. The probe
      * is two cheap queries (SHOW TABLES + COUNT on a table with a primary
      * key); it runs once per request instead of once per search call.

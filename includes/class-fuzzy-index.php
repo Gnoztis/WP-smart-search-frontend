@@ -31,7 +31,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
  *   (`wssf_fuzzy_dict_v2_<generation>`), TTL 6 hours. Any index change bumps
  *   the generation, so the dictionary is rebuilt once per index change and
  *   never on a warm request.
- * - The BK-tree and the n-gram index keep living in WSSF_Cache (Redis) and
+ * - The BK-tree and the n-gram index keep living in WSSF_Cache (the cache server) and
  *   are keyed by the generation as well.
  * - When the site cannot keep the dictionary transient (a non-persistent
  *   object cache, a filter that drops transients), the full dictionary is
@@ -119,7 +119,7 @@ final class Fuzzy_Index {
      * Dictionary to search for one token.
      *
      * @return array{0:array<string,int>,1:bool} Dictionary and whether it is
-     *         the full one (its structures are cached in Redis).
+     *         the full one (its structures are cached in the cache server).
      */
     private function dictionary_for_token( string $tok ): array {
         if ( self::$dict_cache_usable === false ) {

@@ -303,7 +303,7 @@ final class Migrations {
             }
         }
 
-        // Signatures and indicator values were cached in Redis; the keys are
+        // Signatures and indicator values were cached in the cache server; the keys are
         // named with the prefix of their feature and are useless now.
         delete_option( 'wssf_minhash_table_ver' );
         delete_option( 'wssf_ioc_table_ver' );
