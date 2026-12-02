@@ -53,7 +53,21 @@ $categories = get_categories( [ 'hide_empty' => false ] );
 // a URL, so a query like <script> or "' onmouseover= can only ever become an
 // empty sample: nothing from the request reaches the markup unescaped.
 $wssf_sample_words = [];
-$wssf_sample_raw   = wp_strip_all_tags( (string) $initial_query );
+
+// The words come from whatever the request actually carries: the template's own
+// variable first, then the raw parameter, then WordPress' idea of the query.
+// A page reached without a query keeps the neutral placeholders.
+$wssf_sample_raw = (string) $initial_query;
+
+if ( '' === trim( $wssf_sample_raw ) && isset( $_GET['s'] ) && is_string( $_GET['s'] ) ) {
+    $wssf_sample_raw = wp_unslash( $_GET['s'] );
+}
+
+if ( '' === trim( $wssf_sample_raw ) && function_exists( 'get_search_query' ) ) {
+    $wssf_sample_raw = (string) get_search_query( false );
+}
+
+$wssf_sample_raw = wp_strip_all_tags( $wssf_sample_raw );
 
 foreach ( (array) preg_split( '/\s+/u', $wssf_sample_raw, -1, PREG_SPLIT_NO_EMPTY ) as $wssf_word ) {
     $wssf_word = preg_replace( '/[^\p{L}\p{N}_-]+/u', '', (string) $wssf_word );
@@ -81,7 +95,7 @@ $wssf_syntax_samples = [
 ];
 ?>
 
-<style>.wssf-syntax-line{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;font-size:12px;line-height:1.4}a.wssf-syntax-item{text-decoration:none;transition:background .15s ease,color .15s ease}a.wssf-syntax-item:hover,a.wssf-syntax-item:focus-visible{background:rgba(127,127,127,.26);color:#fff;outline:none}.wssf-syntax-item{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:rgba(127,127,127,.14);color:rgba(255,255,255,.62);border:1px solid rgba(127,127,127,.22)}.wssf-syntax-item b{font-weight:600;opacity:.8}.wssf-syntax-item code{font-family:inherit;font-size:12px;color:rgba(255,255,255,.92);white-space:nowrap}@media (prefers-color-scheme:light){.wssf-syntax-item{background:rgba(0,0,0,.05);color:rgba(0,0,0,.6);border-color:rgba(0,0,0,.1)}.wssf-syntax-item code{color:rgba(0,0,0,.85)}}@media (max-width:600px){.wssf-syntax-line{gap:6px}.wssf-syntax-item{padding:2px 7px}}</style>
+<style>.wssf-syntax-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 0;font-size:12px;line-height:1.4}.wssf-syntax-lead{opacity:.55}a.wssf-syntax-item{text-decoration:none;transition:background .15s ease,color .15s ease}a.wssf-syntax-item:hover,a.wssf-syntax-item:focus-visible{background:rgba(127,127,127,.26);color:#fff;outline:none}.wssf-syntax-item{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:rgba(127,127,127,.14);color:rgba(255,255,255,.62);border:1px solid rgba(127,127,127,.22)}.wssf-syntax-item b{font-weight:600;opacity:.8}.wssf-syntax-item code{font-family:inherit;font-size:12px;color:rgba(255,255,255,.92);white-space:nowrap}@media (prefers-color-scheme:light){.wssf-syntax-item{background:rgba(0,0,0,.05);color:rgba(0,0,0,.6);border-color:rgba(0,0,0,.1)}.wssf-syntax-item code{color:rgba(0,0,0,.85)}}@media (max-width:600px){.wssf-syntax-line{gap:6px}.wssf-syntax-item{padding:2px 7px}}</style>
 <main id="primary" class="site-main">
     <div class="site-main-inner">
         <div class="wssf-wrap">
@@ -163,7 +177,17 @@ $wssf_syntax_samples = [
             // The hint sits in the space that already exists between the form and
             // the tag list: plain text, no popover, nothing to break.
             ?>
-            <div class="wssf-syntax-line" role="note" aria-label="<?php esc_attr_e( 'Подсказки по синтаксису поиска', 'wp-smart-search-frontend' ); ?>">
+            <div class="wssf-syntax-line" role="note">
+                <?php if ( ! empty( $wssf_sample_words ) ) : ?>
+                <span class="wssf-syntax-lead"><?php
+                    echo esc_html( sprintf(
+                        /* translators: %s: the searched query. */
+                        __( 'Разбор запроса «%s»:', 'wp-smart-search-frontend' ),
+                        implode( ' ', $wssf_sample_words )
+                    ) );
+                ?> </span>
+                <?php endif; ?>
+                
                 <?php foreach ( $wssf_syntax_samples as $wssf_label => $wssf_sample ) :
                     // add_query_arg() encodes the value; esc_url() is the last word
                     // before it reaches an attribute, and esc_html() covers the text.
