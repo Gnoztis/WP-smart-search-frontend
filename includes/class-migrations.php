@@ -56,6 +56,7 @@ final class Migrations {
             '5.1.0' => [ self::class, 'migrate_5_1_0' ],
             '5.2.0' => [ self::class, 'migrate_5_2_0' ],
             '5.3.0' => [ self::class, 'migrate_5_3_0' ],
+            '7.0.0' => [ self::class, 'migrate_7_0_0' ],
         ];
     }
 
@@ -172,7 +173,7 @@ final class Migrations {
             require_once ABSPATH . 'wp-admin/includes/upgrade.php';
             dbDelta( $sql );
         }
-        if ( get_option( 'wssf_ioc_map_enabled', null ) === null ) { update_option( 'wssf_ioc_map_enabled', 1, true ); }
+        if ( get_option( 'wssf_ioc_map_enabled', null ) === null ) { update_option( 'wssf_ioc_map_enabled', 0, true ); }
         if ( get_option( 'wssf_related_enabled', null ) === null ) { update_option( 'wssf_related_enabled', 1, true ); }
         if ( get_option( 'wssf_related_max', null ) === null ) { update_option( 'wssf_related_max', 10, true ); }
         update_option( 'wssf_cron_reindex_enabled', 1, true );
@@ -202,7 +203,7 @@ final class Migrations {
         }
 
         if ( get_option( 'wssf_minhash_enabled', null ) === null ) {
-            update_option( 'wssf_minhash_enabled', 1, true );
+            update_option( 'wssf_minhash_enabled', 0, true );
         }
 
         // ---- Security Headers ----
@@ -269,4 +270,43 @@ final class Migrations {
             $cache->delete_transients_by_prefix( 'wssf_mh_sim_' );
         } catch ( \Throwable $e ) {}
     }
+
+    /**
+     * Collapses the duplicated per-post tables into the one index.
+     *
+     * The plugin kept three per-post copies of the same content: wssf_index for
+     * the searchable text, wssf_minhash with a similarity signature of it and
+     * wssf_ioc_map with its indicator values. Both extra tables were created and
+     * filled on every install, so one post was written three times.
+     *
+     * The index stays; the two satellite tables are dropped and their features
+     * are switched off. They can be turned on again in the settings, and then
+     * their tables are created anew — but a default install no longer stores
+     * three copies.
+     */
+    public static function migrate_7_0_0(): void {
+        global $wpdb;
+
+        foreach ([ 'minhash' => 'wssf_minhash_enabled', 'ioc_map' => 'wssf_ioc_map_enabled' ] as $suffix => $option ) {
+            update_option( $option, 0, true );
+
+            if ( ! preg_match( '/^[a-zA-Z0-9_]+$/', $suffix ) ) {
+                continue;
+            }
+
+            $table = (string) $wpdb->prefix . 'wssf_' . $suffix;
+
+            try {
+                $wpdb->query( "DROP TABLE IF EXISTS `{$table}`" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- DDL statement without placeholders; the table name is built from a validated suffix.
+            } catch ( \Throwable $e ) {
+                // A locked table is not a reason to fail the migration.
+            }
+        }
+
+        // Signatures and indicator values were cached in Redis; the keys are
+        // named with the prefix of their feature and are useless now.
+        delete_option( 'wssf_minhash_table_ver' );
+        delete_option( 'wssf_ioc_table_ver' );
+    }
+
 }
