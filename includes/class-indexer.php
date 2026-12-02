@@ -327,14 +327,12 @@ final class Indexer {
             foreach ( array_chunk( $removed, self::TERMS_BATCH_CHUNK ) as $chunk ) {
                 $placeholders = implode( ',', array_fill( 0, count( $chunk ), '%s' ) );
                 $params       = array_map( 'strval', $chunk );
-                try {
-                    $wpdb->query( $wpdb->prepare(
-                        "UPDATE `{$this->terms_table}`
-                         SET post_count = GREATEST(0, post_count - 1)
-                         WHERE term IN ($placeholders)",
-                        $params
-                    ) );
-                } catch ( \Throwable $e ) {}
+                $this->run_terms_statement(
+                    "UPDATE `{$this->terms_table}`
+                     SET post_count = GREATEST(0, post_count - 1)
+                     WHERE term IN ($placeholders)",
+                    $params
+                );
             }
             // Чистка нулевых — один запрос.
             try { $wpdb->query( "DELETE FROM `{$this->terms_table}` WHERE post_count <= 0" ); } // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- literal SQL; the table name is validated with /^[a-zA-Z0-9_]+$/.
@@ -358,10 +356,36 @@ final class Indexer {
                 $sql = "INSERT INTO `{$this->terms_table}` (term, post_count, term_type)
                         VALUES " . implode( ',', $values ) . "
                         ON DUPLICATE KEY UPDATE post_count = post_count + 1";
-                try {
-                    $wpdb->query( $wpdb->prepare( $sql, $params ) );
-                } catch ( \Throwable $e ) {}
+                $this->run_terms_statement( $sql, $params );
             }
+        }
+    }
+
+    /**
+     * Runs a term statement, retrying when MySQL reports a deadlock.
+     *
+     * A post save and a full reindex update the same term rows in different
+     * orders; the deadlock is routine, not exceptional. Repeating the single
+     * statement after a short pause is enough — the other transaction has
+     * finished by then.
+     *
+     * @param string $sql    Prepared SQL.
+     * @param array  $params Parameters.
+     */
+    private function run_terms_statement( string $sql, array $params = [] ): void {
+        global $wpdb;
+
+        for ( $try = 0; $try < 3; $try++ ) {
+            $prepared = $params ? $wpdb->prepare( $sql, $params ) : $sql;
+
+            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared above; a literal statement has no placeholders.
+            $wpdb->query( $prepared );
+
+            if ( false === strpos( (string) $wpdb->last_error, 'Deadlock' ) ) {
+                return;
+            }
+
+            usleep( 50000 );
         }
     }
 

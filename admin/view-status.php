@@ -42,7 +42,11 @@ $diagnostics_url = admin_url( 'options-general.php?page=wssf-settings&tab=diagno
         <div class="wssf-stat">
             <div class="wssf-stat-label"><?php esc_html_e( 'Покрытие', 'wp-smart-search-frontend' ); ?></div>
             <div class="wssf-stat-value <?php echo $index_stats['coverage'] >= 90 ? 'ok' : ( $index_stats['coverage'] > 0 ? '' : 'bad' ); ?>">
-                <?php echo (int) $index_stats['coverage']; ?>%
+                <?php
+                    // A truthful figure: 26476 of 26477 is not "100 percent".
+                    $wssf_cov = (float) $index_stats['coverage'];
+                    echo esc_html( number_format_i18n( floor( $wssf_cov * 10 ) / 10, 1 ) );
+                ?>%
             </div>
             <?php if ( $index_stats['missing'] > 0 ) : ?>
                 <div class="wssf-stat-aux">
