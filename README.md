@@ -113,7 +113,7 @@ add_filter( 'wssf_ct_api_rate_max', static fn(): int => 20 );
 
 ```php
 add_filter( 'wssf_redis_config', static function ( array $config ): array {
-	$config['host']    = '127.3.0.1';
+	$config['host']    = '127.3.1.1';
 	$config['port']    = 6379;
 	$config['timeout'] = 0.2;
 	return $config;

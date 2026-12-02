@@ -114,6 +114,7 @@ final class Assets {
         a.className = 'wssf-syntax-item';
         a.href = '?s=' + encodeURIComponent(sample);
         a.title = sample;
+        a.setAttribute('data-sample', sample);
 
         var b = document.createElement('b');
         b.textContent = label;
@@ -154,7 +155,27 @@ final class Assets {
         }
     }
 
-    var timer = null;
+        // A chip runs its own example: the field takes the exact text, quotes and
+    // all, and the page's own search starts — the quotes stay visible because
+    // nothing navigates away.
+    box.addEventListener('click', function (event) {
+        var link = event.target.closest ? event.target.closest('a.wssf-syntax-item') : null;
+
+        if (!link) { return; }
+
+        event.preventDefault();
+
+        var sample = link.getAttribute('data-sample') || '';
+        input.value = sample;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+
+        var form = input.closest('form');
+        var submit = form ? form.querySelector('.wssf-submit') : null;
+
+        if (submit) { submit.click(); }
+    });
+
+var timer = null;
     input.addEventListener('input', function () {
         clearTimeout(timer);
         timer = setTimeout(render, 150);
