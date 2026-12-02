@@ -30,8 +30,15 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
  */
 final class Cache {
 
-    private const CACHE_TTL        = 86400;
+    /** Search results live fifteen minutes, not a day: Redis is not a database. */
+    private const CACHE_TTL        = 900;
     private const CACHE_GEN_OPTION = 'wssf_cache_gen';
+
+    /** A single cached response above this size is not stored at all. */
+    private const MAX_BYTES = 131072;
+
+    /** Maximum number of cached keys per site; the oldest are dropped first. */
+    private const MAX_KEYS = 500;
 
     /** Autoloaded option: unix time until which Redis is not probed. */
     private const DOWN_OPTION = 'wssf_redis_down_until';
@@ -50,7 +57,21 @@ final class Cache {
     /** Key namespace, shared by every instance of the request. */
     private static ?string $ns = null;
 
-    public static function default_ttl(): int { return self::CACHE_TTL; }
+    public static function default_ttl(): int {
+        $ttl = (int) apply_filters( 'wssf_cache_ttl', self::CACHE_TTL );
+
+        return max( 30, $ttl );
+    }
+
+    /** Size ceiling for one cached response, bytes. */
+    public static function max_bytes(): int {
+        return max( 4096, (int) apply_filters( 'wssf_cache_max_bytes', self::MAX_BYTES ) );
+    }
+
+    /** Key ceiling for this site. */
+    public static function max_keys(): int {
+        return max( 10, (int) apply_filters( 'wssf_cache_max_keys', self::MAX_KEYS ) );
+    }
 
     /* ============================================================
      *  Backend resolution
@@ -259,14 +280,45 @@ final class Cache {
      * Stores an array. Caching is optional, so a failure is silent.
      */
     public function set( string $key, array $value, ?int $ttl = null ): void {
-        $ttl = max( 1, (int) ( $ttl ?? self::CACHE_TTL ) );
+        $ttl = max( 1, (int) ( $ttl ?? self::default_ttl() ) );
 
         if ( self::backend() !== 'redis' || ! self::$redis instanceof \Redis ) {
             return;
         }
 
+        $payload = serialize( $value );
+
+        // One pathological response must not hold a megabyte of Redis.
+        if ( strlen( $payload ) > self::max_bytes() ) {
+            return;
+        }
+
+        $redis_key = $this->redis_key( $key );
+        $index     = $this->redis_key( '__keys' );
+
         try {
-            self::$redis->setex( $this->redis_key( $key ), $ttl, serialize( $value ) );
+            if ( ! self::$redis->setex( $redis_key, $ttl, $payload ) ) {
+                return;
+            }
+
+            // TTL alone releases everything at once, long after memory ran
+            // out; the index lets the oldest keys be dropped as they appear.
+            self::$redis->lPush( $index, $redis_key );
+            $length = (int) self::$redis->lLen( $index );
+            $max    = self::max_keys();
+
+            if ( $length > $max ) {
+                $stale = (array) self::$redis->lRange( $index, $max, $length - 1 );
+                self::$redis->lTrim( $index, 0, $max - 1 );
+
+                foreach ( $stale as $old ) {
+                    if ( is_string( $old ) && '' !== $old ) {
+                        self::$redis->del( $old );
+                    }
+                }
+            }
+
+            self::$redis->expire( $index, max( $ttl * 4, 600 ) );
         } catch ( \Throwable $e ) {
             self::mark_down( $e->getMessage() );
         }
