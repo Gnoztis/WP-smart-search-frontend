@@ -49,7 +49,7 @@ foreach ( $post_types as $pt ) {
 $categories = get_categories( [ 'hide_empty' => false ] );
 ?>
 
-<style>.wssf-syntax-hint{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:6px;border-radius:50%;border:1px solid currentColor;font-size:12px;line-height:1;opacity:.6;cursor:help;vertical-align:middle}.wssf-syntax-hint:hover,.wssf-syntax-hint:focus{opacity:1}</style>
+<style>.wssf-syntax-line{display:flex;flex-wrap:wrap;gap:4px 18px;margin:6px 0 0;font-size:12px;line-height:1.5;color:rgba(255,255,255,.45)}.wssf-syntax-line span{white-space:nowrap}@media (prefers-color-scheme:light){.wssf-syntax-line{color:rgba(0,0,0,.45)}}</style>
 <main id="primary" class="site-main">
     <div class="site-main-inner">
         <div class="wssf-wrap">
@@ -87,14 +87,7 @@ $categories = get_categories( [ 'hide_empty' => false ] );
                     </button>
                 </div>
 
-                <?php
-                // Syntax help without a panel: a native tooltip cannot be broken
-                // by theme CSS and takes no space of its own.
-                $wssf_syntax_tip = __( 'Фраза: operation snowball — слова рядом. Любое из слов: apt OR phishing. Исключить: malware -nmap. По метке: tag:APT.', 'wp-smart-search-frontend' );
-                ?>
-                <span class="wssf-syntax-hint" tabindex="0" role="note"
-                      aria-label="<?php echo esc_attr( $wssf_syntax_tip ); ?>"
-                      title="<?php echo esc_attr( $wssf_syntax_tip ); ?>">?</span>
+
 
                 <?php if ( ! empty( $categories ) ) : ?>
                     <select name="cat" id="wssf-cat" class="wssf-select"
@@ -134,6 +127,16 @@ $categories = get_categories( [ 'hide_empty' => false ] );
                 echo \WSSF\CleanTalk::form_fields(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- third-party CleanTalk markup, returned only when the integration is active.
                 ?>
             </form>
+            <?php
+            // The hint sits in the space that already exists between the form and
+            // the tag list: plain text, no popover, nothing to break.
+            ?>
+            <p class="wssf-syntax-line">
+                <span><?php esc_html_e( 'Фраза: так и пишите — operation snowball', 'wp-smart-search-frontend' ); ?></span>
+                <span><?php esc_html_e( 'любое из слов: apt OR phishing', 'wp-smart-search-frontend' ); ?></span>
+                <span><?php esc_html_e( 'исключить: malware -nmap', 'wp-smart-search-frontend' ); ?></span>
+                <span><?php esc_html_e( 'по метке: tag:APT', 'wp-smart-search-frontend' ); ?></span>
+            </p>
 
             <div id="wssf-did-you-mean-slot" class="wssf-did-you-mean-slot"></div>
 
