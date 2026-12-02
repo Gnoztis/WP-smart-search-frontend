@@ -25,7 +25,7 @@ final class MinHash {
     public function __construct( private Cache $cache ) {}
 
     public function is_enabled(): bool {
-        return (bool) get_option( 'wssf_minhash_enabled', 1 );
+        return (bool) get_option( 'wssf_minhash_enabled', 0 );
     }
 
     public function get_table(): ?string {
@@ -93,8 +93,31 @@ final class MinHash {
         return $same / self::HASH_COUNT;
     }
 
+    /** Whether the feature table exists; checked once per request. */
+    private static ?bool $table_ok = null;
+
+    private function table_exists(): bool {
+        if ( null !== self::$table_ok ) { return self::$table_ok; }
+
+        global $wpdb;
+        $table = (string) $wpdb->prefix . 'wssf_minhash';
+
+        if ( ! preg_match( '/^[a-zA-Z0-9_]+$/', $table ) ) {
+            self::$table_ok = false;
+            return false;
+        }
+
+        try {
+            self::$table_ok = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) === $table;
+        } catch ( \Throwable $e ) {
+            self::$table_ok = false;
+        }
+
+        return self::$table_ok;
+    }
+
     public function update_for_post( int $post_id, array $tokens ): void {
-        if ( ! $this->is_enabled() ) { return; }
+        if ( ! $this->is_enabled() || ! $this->table_exists() ) { return; }
         $table = $this->get_table();
         if ( $table === null || $post_id <= 0 ) { return; }
 
