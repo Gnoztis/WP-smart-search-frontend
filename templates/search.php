@@ -86,6 +86,45 @@ foreach ( (array) preg_split( '/\s+/u', $wssf_sample_raw, -1, PREG_SPLIT_NO_EMPT
 $wssf_w1 = $wssf_sample_words[0] ?? 'слово';
 $wssf_w2 = $wssf_sample_words[1] ?? 'слово';
 
+// Recomputed here, in the same scope as the chips, so a page that reaches the
+// template by another route still gets its own words instead of placeholders.
+$wssf_words_now = [];
+$wssf_source    = trim( (string) $initial_query );
+
+if ( '' === $wssf_source && isset( $_GET['s'] ) && is_string( $_GET['s'] ) ) {
+    $wssf_source = trim( (string) wp_unslash( $_GET['s'] ) );
+}
+
+if ( '' === $wssf_source && function_exists( 'get_search_query' ) ) {
+    $wssf_source = trim( (string) get_search_query( false ) );
+}
+
+foreach ( (array) preg_split( '/\s+/u', wp_strip_all_tags( $wssf_source ), -1, PREG_SPLIT_NO_EMPTY ) as $wssf_word ) {
+    $wssf_word = preg_replace( '/[^\p{L}\p{N}_-]+/u', '', (string) $wssf_word );
+
+    if ( '' === $wssf_word || mb_strlen( $wssf_word ) > 32 ) {
+        continue;
+    }
+
+    $wssf_words_now[] = $wssf_word;
+
+    if ( count( $wssf_words_now ) >= 2 ) {
+        break;
+    }
+}
+
+// Last resort: a query that consists only of characters the filter strips still
+// deserves to appear in the chips, otherwise the row looks broken next to a
+// visible search term.
+if ( empty( $wssf_words_now ) && '' !== $wssf_source ) {
+    $wssf_words_now = [ mb_substr( $wssf_source, 0, 32 ) ];
+}
+
+$wssf_w1 = $wssf_words_now[0] ?? $wssf_w1;
+$wssf_w2 = $wssf_words_now[1] ?? $wssf_w2;
+
+$wssf_sample_words = $wssf_words_now;
+
 $wssf_syntax_samples = [
     __( 'фраза', 'wp-smart-search-frontend' )   => '"' . $wssf_w1 . ' ' . $wssf_w2 . '"',
     __( 'или', 'wp-smart-search-frontend' )     => $wssf_w1 . ' OR ' . $wssf_w2,
@@ -95,7 +134,7 @@ $wssf_syntax_samples = [
 ];
 ?>
 
-<style>.wssf-syntax-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 0;font-size:12px;line-height:1.4}.wssf-syntax-lead{opacity:.55}a.wssf-syntax-item{text-decoration:none;transition:background .15s ease,color .15s ease}a.wssf-syntax-item:hover,a.wssf-syntax-item:focus-visible{background:rgba(127,127,127,.26);color:#fff;outline:none}.wssf-syntax-item{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:rgba(127,127,127,.14);color:rgba(255,255,255,.62);border:1px solid rgba(127,127,127,.22)}.wssf-syntax-item b{font-weight:600;opacity:.8}.wssf-syntax-item code{font-family:inherit;font-size:12px;color:rgba(255,255,255,.92);white-space:nowrap}@media (prefers-color-scheme:light){.wssf-syntax-item{background:rgba(0,0,0,.05);color:rgba(0,0,0,.6);border-color:rgba(0,0,0,.1)}.wssf-syntax-item code{color:rgba(0,0,0,.85)}}@media (max-width:600px){.wssf-syntax-line{gap:6px}.wssf-syntax-item{padding:2px 7px}}</style>
+<style>.wssf-syntax-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 0;font-size:12px;line-height:1.4}.wssf-syntax-lead{opacity:.55}.wssf-syntax-line+.wssf-did-you-mean-slot{margin-top:10px}a.wssf-syntax-item{text-decoration:none;transition:background .15s ease,color .15s ease}a.wssf-syntax-item:hover,a.wssf-syntax-item:focus-visible{background:rgba(127,127,127,.26);color:#fff;outline:none}.wssf-syntax-item{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:rgba(127,127,127,.14);color:rgba(255,255,255,.62);border:1px solid rgba(127,127,127,.22)}.wssf-syntax-item b{font-weight:600;opacity:.8}.wssf-syntax-item code{font-family:inherit;font-size:12px;color:rgba(255,255,255,.92);white-space:nowrap}@media (prefers-color-scheme:light){.wssf-syntax-item{background:rgba(0,0,0,.05);color:rgba(0,0,0,.6);border-color:rgba(0,0,0,.1)}.wssf-syntax-item code{color:rgba(0,0,0,.85)}}@media (max-width:600px){.wssf-syntax-line{gap:6px}.wssf-syntax-item{padding:2px 7px}}</style>
 <main id="primary" class="site-main">
     <div class="site-main-inner">
         <div class="wssf-wrap">
