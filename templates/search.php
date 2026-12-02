@@ -216,7 +216,7 @@ $wssf_syntax_samples = [
             // The hint sits in the space that already exists between the form and
             // the tag list: plain text, no popover, nothing to break.
             ?>
-            <div class="wssf-syntax-line" role="note">
+            <div class="wssf-syntax-line" role="note" id="wssf-syntax">
                 <?php if ( ! empty( $wssf_sample_words ) ) : ?>
                 <span class="wssf-syntax-lead"><?php
                     echo esc_html( sprintf(

@@ -77,6 +77,94 @@ final class Assets {
 
         if ( $css === '' && $js === '' ) { return; }
 
+
+        // Chips under the field are rebuilt from what the visitor types: the
+        // page is not reloaded for a search, so a server-rendered row would keep
+        // showing the query the page was opened with. Built with createElement
+        // and textContent, never with innerHTML — nothing from the field can
+        // become markup.
+        $syntax_js = <<<'JS'
+(function () {
+    var box = document.getElementById('wssf-syntax');
+    var input = document.getElementById('wssf-input');
+    if (!box || !input) { return; }
+
+    var LABELS = {
+        phrase: 'фраза',
+        or:     'или',
+        not:    'без',
+        tag:    'метка',
+        site:   'сайт'
+    };
+
+    function words(value) {
+        var out = [];
+        var parts = String(value || '').split(/\s+/);
+
+        for (var i = 0; i < parts.length && out.length < 2; i++) {
+            var w = parts[i].replace(/[^\p{L}\p{N}_-]+/gu, '');
+            if (w.length > 0 && w.length <= 32) { out.push(w); }
+        }
+
+        return out;
+    }
+
+    function chip(label, sample) {
+        var a = document.createElement('a');
+        a.className = 'wssf-syntax-item';
+        a.href = '?s=' + encodeURIComponent(sample);
+        a.title = sample;
+
+        var b = document.createElement('b');
+        b.textContent = label;
+
+        var c = document.createElement('code');
+        c.textContent = sample;
+
+        a.appendChild(b);
+        a.appendChild(c);
+
+        return a;
+    }
+
+    function render() {
+        var w = words(input.value);
+        var w1 = w[0] || 'слово';
+        var w2 = w[1] || 'слово';
+
+        var samples = [
+            [LABELS.phrase, '"' + w1 + ' ' + w2 + '"'],
+            [LABELS.or,     w1 + ' OR ' + w2],
+            [LABELS.not,    w1 + ' -' + w2],
+            [LABELS.tag,    'tag:' + w1],
+            [LABELS.site,   'site:' + w1]
+        ];
+
+        while (box.firstChild) { box.removeChild(box.firstChild); }
+
+        if (w.length > 0) {
+            var lead = document.createElement('span');
+            lead.className = 'wssf-syntax-lead';
+            lead.textContent = 'Разбор запроса «' + w.join(' ') + '»:';
+            box.appendChild(lead);
+        }
+
+        for (var i = 0; i < samples.length; i++) {
+            box.appendChild(chip(samples[i][0], samples[i][1]));
+        }
+    }
+
+    var timer = null;
+    input.addEventListener('input', function () {
+        clearTimeout(timer);
+        timer = setTimeout(render, 150);
+    });
+
+    render();
+}());
+JS;
+
+        wp_add_inline_script( 'wssf-search', $syntax_js, 'after' );
         $dym_on     = Admin_Settings::is_did_you_mean_enabled();
         $sug_on     = Admin_Settings::is_suggestions_enabled();
         $history_on = Admin_Settings::is_history_enabled();
