@@ -216,6 +216,31 @@ final class CleanTalk {
      *  GET-проверка (при загрузке страницы поиска)
      * ============================================================ */
 
+    /**
+     * Whether a CleanTalk verdict may be cached.
+     *
+     * Guests never are: a cached «allow» for an IP hid a bot from CleanTalk
+     * for the whole TTL, and the same cache answered differently for the same
+     * address on a later request. Signed-in users are identified, so their
+     * verdicts are safe to reuse.
+     */
+    private function verdict_cache_allowed(): bool {
+        return is_user_logged_in();
+    }
+
+    /**
+     * The visitor's User-Agent, as CleanTalk expects it in sender_info.
+     *
+     * Passing sender_info replaces the block CleanTalk would build itself, so
+     * without this key the request arrives with an empty User-Agent and the
+     * dashboard shows none.
+     */
+    private function client_user_agent(): string {
+        $ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? (string) wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) : '';
+
+        return mb_substr( sanitize_text_field( $ua ), 0, 255 );
+    }
+
     public function check_search_get_request(): void {
         if ( ! self::active() ) { return; }
         if ( ! $this->has_usable_client() ) { return; }
@@ -223,10 +248,24 @@ final class CleanTalk {
         $search_query = sanitize_text_field( wp_unslash( $_GET['s'] ) );
         if ( mb_strlen( $search_query ) < Query_Parser::MIN_LEN ) { return; }
 
+        // The limit comes before the CleanTalk call: a client that already spent
+        // its allowance is refused here, and every request that passes is really
+        // sent to CleanTalk instead of being silently skipped by the quota guard.
+        if ( ! $this->security->rate_limit_ok() ) {
+            $this->security->send_rate_limit_headers();
+
+            wp_die(
+                esc_html__( 'Слишком много поисковых запросов. Попробуйте позже.', 'wp-smart-search-frontend' ),
+                '',
+                [ 'response' => 429 ]
+            );
+        }
+
         $verdict_key = $this->verdict_key( $search_query );
         if ( $verdict_key === null ) { return; }
 
-        $cached = $this->cache->get( $verdict_key );
+        $cached = $this->verdict_cache_allowed() ? $this->cache->get( $verdict_key ) : null;
+
         if ( is_array( $cached ) && array_key_exists( 'allow', $cached ) ) {
             if ( (int) $cached['allow'] === 0 ) {
                 $msg = (string) ( $cached['message'] ?? '' );
@@ -280,7 +319,7 @@ final class CleanTalk {
                 'sender_ip'        => $this->security->get_client_ip(),
                 'js_on'            => $js_on,
                 'post_info'        => $post_info,
-                'sender_info'      => [ 'form_name' => 'WP Smart Search (GET)' ],
+                'sender_info'      => [ 'form_name' => 'WP Smart Search (GET)', 'USER_AGENT' => $this->client_user_agent() ],
                 'exception_action' => 0,
             ] );
 
@@ -296,6 +335,14 @@ final class CleanTalk {
             $message = wp_kses_post( $comment );
             if ( trim( wp_strip_all_tags( $message ) ) === '' ) {
                 $message = esc_html__( 'Поиск заблокирован антиспам-сервисом.', 'wp-smart-search-frontend' );
+            }
+
+            if ( ! $this->verdict_cache_allowed() ) {
+                if ( $allow === 0 ) {
+                    wp_die( $message, 403 );
+                }
+
+                return;
             }
 
             $ttl = $this->verdict_ttl( $allow );
@@ -358,7 +405,7 @@ final class CleanTalk {
         $result['debug']['time']       = current_time( 'mysql' );
 
         $verdict_key = $this->verdict_key( $raw );
-        $cached      = $verdict_key !== null ? $this->cache->get( $verdict_key ) : null;
+        $cached      = ( $verdict_key !== null && $this->verdict_cache_allowed() ) ? $this->cache->get( $verdict_key ) : null;
 
         if ( is_array( $cached ) && array_key_exists( 'allow', $cached ) ) {
             $result['debug']['cache_hit'] = true;
@@ -464,7 +511,7 @@ final class CleanTalk {
                 'sender_ip'        => $this->security->get_client_ip(),
                 'js_on'            => $this->js_on(),
                 'post_info'        => $post_info,
-                'sender_info'      => [ 'form_name' => 'WP Smart Search' ],
+                'sender_info'      => [ 'form_name' => 'WP Smart Search', 'USER_AGENT' => $this->client_user_agent() ],
                 'exception_action' => 0,
             ] );
         } catch ( \Throwable $e ) {
@@ -512,7 +559,13 @@ final class CleanTalk {
                 $ttl = $this->verdict_ttl( $allow );
 
                 if ( $ttl > 0 ) {
-                    $this->cache->set( $verdict_key, [
+                    if ( ! $this->verdict_cache_allowed() ) {
+            $result['debug']['cache_stored'] = false;
+
+            return $result;
+        }
+
+        $this->cache->set( $verdict_key, [
                         'allow'   => $allow,
                         'message' => $result['message'],
                         'errno'   => $errno,

@@ -26,7 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
  */
 final class Security {
 
-    private const RATE_LIMIT_GUEST  = 30;
+    private const RATE_LIMIT_GUEST  = 12;
     private const RATE_LIMIT_WINDOW = 60;
 
     /**
@@ -118,6 +118,15 @@ final class Security {
         if ( ! isset( $_SERVER[ $key ] ) ) { return ''; }
         $raw = wp_unslash( $_SERVER[ $key ] );
         return is_string( $raw ) ? sanitize_text_field( $raw ) : '';
+    }
+
+    /**
+     * Tells the client when to come back; part of a correct 429.
+     */
+    public function send_rate_limit_headers(): void {
+        if ( ! headers_sent() ) {
+            header( 'Retry-After: ' . self::RATE_LIMIT_WINDOW );
+        }
     }
 
     public function rate_limit_ok(): bool {
