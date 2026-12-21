@@ -20,9 +20,10 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
  *     is available and in a TTL-bounded transient otherwise.
  *
  * The client IP is taken from REMOTE_ADDR. Forwarding headers are read only
- * when REMOTE_ADDR is listed in the `wssf_trusted_proxies` filter, and then
- * the chain is walked from the right, so a value the client put into
- * X-Forwarded-For itself is never trusted.
+ * when REMOTE_ADDR is a trusted proxy: a private or loopback address (the
+ * nginx host in the local network, see is_trusted_proxy()) or an address from
+ * the `wssf_trusted_proxies` filter. The chain is walked from the right, so a
+ * value the client put into X-Forwarded-For itself is never trusted.
  */
 final class Security {
 
@@ -172,7 +173,7 @@ final class Security {
 
         $trusted_proxies = $this->trusted_proxies();
 
-        if ( in_array( $remote_addr, $trusted_proxies, true ) ) {
+        if ( $this->is_trusted_proxy( $remote_addr, $trusted_proxies ) ) {
             $real_ip = trim( $this->server_string( 'HTTP_X_REAL_IP' ) );
             if ( filter_var( $real_ip, FILTER_VALIDATE_IP ) ) {
                 return $this->normalize_ip( $real_ip );
@@ -187,7 +188,7 @@ final class Security {
                     // Skip the trusted proxies of our own chain: the first
                     // non-proxy hop from the right is the real client. The
                     // left-most entry is whatever the client sent.
-                    if ( in_array( $candidate, $trusted_proxies, true ) ) { continue; }
+                    if ( $this->is_trusted_proxy( $candidate, $trusted_proxies ) ) { continue; }
                     return $this->normalize_ip( $candidate );
                 }
             }
@@ -197,11 +198,10 @@ final class Security {
     }
 
     /**
-     * Proxies whose forwarding headers may be believed.
+     * Explicit proxies whose forwarding headers may be believed.
      *
-     * Empty by default: a site that is not behind a reverse proxy must never
-     * trust X-Forwarded-For / X-Real-IP, otherwise any visitor could pick its
-     * own rate-limit bucket by sending the header.
+     * Only IP addresses; empty by default. Adds to the private-range rule
+     * below, it does not replace it.
      *
      * @return string[]
      */
@@ -217,6 +217,50 @@ final class Security {
         }
 
         return $out;
+    }
+
+    /**
+     * Whether REMOTE_ADDR is a proxy we believe.
+     *
+     * ── Deployment this rule is written for ──────────────────────────────
+     * nginx and Apache live on DIFFERENT servers. nginx is the only way in
+     * from the internet; Apache sits in the local network and no request can
+     * reach it bypassing nginx. nginx always sets X-Real-IP and
+     * X-Forwarded-For correctly.
+     *
+     * Therefore, when REMOTE_ADDR is a private or loopback address, it is the
+     * nginx host and its forwarding headers are the visitor's real address.
+     * A public REMOTE_ADDR means Apache was reached directly: its headers are
+     * ignored and REMOTE_ADDR itself is the client.
+     *
+     * DO NOT switch this off or remove the private-range trust while the
+     * scheme above is in place: without it every visitor looks like the nginx
+     * IP and the guest rate limit (12/min) is shared by the whole site.
+     * If Apache ever becomes reachable from outside, return false from the
+     * `wssf_trust_private_proxies` filter and list the real nginx IPs through
+     * `wssf_trusted_proxies`, otherwise a client could pick its own IP with
+     * X-Forwarded-For.
+     *
+     * @param string   $ip    REMOTE_ADDR or a hop from X-Forwarded-For.
+     * @param string[] $explicit Addresses from the wssf_trusted_proxies filter.
+     */
+    private function is_trusted_proxy( string $ip, array $explicit ): bool {
+        if ( in_array( $ip, $explicit, true ) ) {
+            return true;
+        }
+
+        if ( ! (bool) apply_filters( 'wssf_trust_private_proxies', true ) ) {
+            return false;
+        }
+
+        if ( ! filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+            return false;
+        }
+
+        // Private, loopback and link-local ranges: a request from them came
+        // from our own network, i.e. from nginx. Public addresses are not
+        // proxies and are never believed.
+        return false === filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE );
     }
 
     private function normalize_ip( string $ip ): string {
