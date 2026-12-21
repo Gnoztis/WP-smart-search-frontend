@@ -558,14 +558,8 @@ final class CleanTalk {
             if ( $allow !== null && $verdict_key !== null ) {
                 $ttl = $this->verdict_ttl( $allow );
 
-                if ( $ttl > 0 ) {
-                    if ( ! $this->verdict_cache_allowed() ) {
-            $result['debug']['cache_stored'] = false;
-
-            return $result;
-        }
-
-        $this->cache->set( $verdict_key, [
+                if ( $ttl > 0 && $this->verdict_cache_allowed() ) {
+                    $this->cache->set( $verdict_key, [
                         'allow'   => $allow,
                         'message' => $result['message'],
                         'errno'   => $errno,
@@ -573,9 +567,12 @@ final class CleanTalk {
                         'api_id'  => $id,
                         'time'    => time(),
                     ], $ttl );
+
                     $result['debug']['cache_stored'] = true;
                     $result['debug']['cache_ttl']    = $ttl;
                 } else {
+                    // Guests are never cached: a verdict belongs to a request,
+                    // not to an address that may be a bot the next second.
                     $result['debug']['cache_stored'] = false;
                 }
             }
