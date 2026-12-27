@@ -596,6 +596,7 @@ final class Search_Engine {
             if ( ! empty( $or_rows ) ) {
                 $scored = $this->apply_boosts( $or_rows, $raw_query, $groups );
                 $scored = $this->filter_by_phrases( $scored, $raw_query );
+                $scored = $this->filter_by_phrase_words( $scored, $phrase_words );
             }
         }
 

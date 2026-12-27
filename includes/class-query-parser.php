@@ -24,7 +24,9 @@ final class Query_Parser {
         // together", not a token. The engine treats several bare words as a
         // phrase already, so the characters are removed before parsing —
         // otherwise they end up inside a token and the phrase path is skipped.
-        $raw = str_replace( array( '"', '“', '”', '«', '»' ), ' ', $raw );
+        // Keep the quotes: a quoted phrase must reach the phrase matcher.
+        // Typographic/guillemet quotes are normalised to a plain double quote.
+        $raw = str_replace( array( '“', '”', '«', '»' ), '"', $raw );
         $raw = preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $raw );
         if ( ! is_string( $raw ) ) { return ''; }
         $raw = preg_replace( '/\s+/u', ' ', $raw );
@@ -75,6 +77,16 @@ final class Query_Parser {
         if ( $total === 0 ) {
             if ( $allow_empty ) { return []; }
             return new \WP_Error( 'invalid', __( 'Некорректный запрос.', 'wp-smart-search-frontend' ) );
+        }
+
+        // "Bank of Cyprus" arrives as one group with three tokens. phrase_boolean()
+        // and phrase_words() expect one word per group for a plain (non-OR) query.
+        if ( count( $groups ) === 1 && count( $groups[0] ) > 1 ) {
+            $flat = [];
+            foreach ( $groups[0] as $tok ) {
+                $flat[] = [ $tok ];
+            }
+            $groups = $flat;
         }
 
         $stemmed_groups = [];
